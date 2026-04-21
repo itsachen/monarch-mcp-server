@@ -170,6 +170,43 @@ def mock_monarch_client():
         "setTransactionTags": {"transaction": {"id": "txn-1"}}
     }
 
+    client.get_transaction_splits.return_value = {
+        "getTransaction": {
+            "id": "txn-1",
+            "amount": -50.00,
+            "splitTransactions": [
+                {
+                    "id": "split-1",
+                    "amount": -30.00,
+                    "category": {"id": "cat-1", "name": "Groceries"},
+                    "merchant": {"id": "m-1", "name": "Whole Foods"},
+                    "notes": None,
+                },
+                {
+                    "id": "split-2",
+                    "amount": -20.00,
+                    "category": {"id": "cat-2", "name": "Dining Out"},
+                    "merchant": {"id": "m-1", "name": "Whole Foods"},
+                    "notes": None,
+                },
+            ],
+        }
+    }
+
+    client.update_transaction_splits.return_value = {
+        "updateTransactionSplit": {
+            "errors": None,
+            "transaction": {
+                "id": "txn-1",
+                "hasSplitTransactions": True,
+                "splitTransactions": [
+                    {"id": "split-1", "amount": -30.00},
+                    {"id": "split-2", "amount": -20.00},
+                ],
+            },
+        }
+    }
+
     client.get_transaction_category_groups.return_value = {
         "categoryGroups": [
             {"id": "grp-1", "name": "Food", "type": "expense"},

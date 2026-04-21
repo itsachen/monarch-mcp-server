@@ -21,6 +21,9 @@ from monarch_mcp_server.server import (
     get_transaction_category_groups,
     create_transaction_category,
     add_transaction_tag,
+    get_transaction_splits,
+    update_transaction_splits,
+    TransactionSplit,
 )
 
 
@@ -344,6 +347,83 @@ class TestUpdateTransaction:
         mock_monarch_client.update_transaction.side_effect = Exception("Not found")
         result = update_transaction("bad-id")
         assert "Error updating transaction" in result
+
+
+class TestGetTransactionSplits:
+    def test_returns_splits(self):
+        result = json.loads(get_transaction_splits("txn-1"))
+        assert "getTransaction" in result
+        assert len(result["getTransaction"]["splitTransactions"]) == 2
+
+    def test_passes_transaction_id(self, mock_monarch_client):
+        get_transaction_splits("txn-1")
+        mock_monarch_client.get_transaction_splits.assert_called_once_with("txn-1")
+
+    def test_handles_api_error(self, mock_monarch_client):
+        mock_monarch_client.get_transaction_splits.side_effect = Exception("boom")
+        result = get_transaction_splits("txn-1")
+        assert "Error getting transaction splits" in result
+
+
+class TestUpdateTransactionSplits:
+    def test_updates_splits(self):
+        result = json.loads(
+            update_transaction_splits(
+                "txn-1",
+                [
+                    TransactionSplit(amount=-30.00, category_id="cat-1"),
+                    TransactionSplit(amount=-20.00, category_id="cat-2"),
+                ],
+            )
+        )
+        assert "updateTransactionSplit" in result
+
+    def test_translates_to_camel_case_lib_shape(self, mock_monarch_client):
+        update_transaction_splits(
+            "txn-1",
+            [
+                TransactionSplit(
+                    amount=-30.00,
+                    category_id="cat-1",
+                    merchant_name="Whole Foods",
+                    notes="produce",
+                ),
+            ],
+        )
+        mock_monarch_client.update_transaction_splits.assert_called_once_with(
+            transaction_id="txn-1",
+            split_data=[
+                {
+                    "amount": -30.00,
+                    "categoryId": "cat-1",
+                    "merchantName": "Whole Foods",
+                    "notes": "produce",
+                }
+            ],
+        )
+
+    def test_omits_none_optional_fields(self, mock_monarch_client):
+        update_transaction_splits(
+            "txn-1",
+            [TransactionSplit(amount=-50.00, category_id="cat-1")],
+        )
+        mock_monarch_client.update_transaction_splits.assert_called_once_with(
+            transaction_id="txn-1",
+            split_data=[{"amount": -50.00, "categoryId": "cat-1"}],
+        )
+
+    def test_empty_list_clears_splits(self, mock_monarch_client):
+        update_transaction_splits("txn-1", [])
+        mock_monarch_client.update_transaction_splits.assert_called_once_with(
+            transaction_id="txn-1", split_data=[]
+        )
+
+    def test_handles_api_error(self, mock_monarch_client):
+        mock_monarch_client.update_transaction_splits.side_effect = Exception("boom")
+        result = update_transaction_splits(
+            "txn-1", [TransactionSplit(amount=-10.00, category_id="cat-1")]
+        )
+        assert "Error updating transaction splits" in result
 
 
 class TestGetTransactionCategories:

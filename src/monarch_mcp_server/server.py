@@ -483,6 +483,84 @@ def update_transaction(
         return f"Error updating transaction: {str(e)}"
 
 
+class TransactionSplit(BaseModel):
+    """A single split within a transaction."""
+
+    amount: float = Field(
+        ..., description="Split amount (signed; matches parent transaction sign)"
+    )
+    category_id: str = Field(..., description="Category ID for this split")
+    merchant_name: Optional[str] = Field(
+        default=None, description="Override merchant name for this split"
+    )
+    notes: Optional[str] = Field(default=None, description="Notes for this split")
+
+
+@mcp.tool()
+def get_transaction_splits(transaction_id: str) -> str:
+    """
+    Get existing splits for a transaction.
+
+    Args:
+        transaction_id: The ID of the parent transaction
+    """
+    try:
+
+        async def _get() -> Any:
+            client = await get_monarch_client()
+            return await client.get_transaction_splits(transaction_id)
+
+        result = run_async(_get())
+        return json.dumps(result, indent=2, default=str)
+    except Exception as e:
+        logger.error(f"Failed to get transaction splits: {e}")
+        return f"Error getting transaction splits: {str(e)}"
+
+
+@mcp.tool()
+def update_transaction_splits(
+    transaction_id: str,
+    splits: list[TransactionSplit],
+) -> str:
+    """
+    Replace all splits on a transaction.
+
+    Passing an empty list removes all existing splits. The sum of split
+    amounts must equal the parent transaction amount, and split signs must
+    match the parent sign (negative for expenses, positive for income).
+
+    Args:
+        transaction_id: Parent transaction ID
+        splits: List of splits; empty list removes all existing splits
+    """
+    try:
+
+        async def _update() -> Any:
+            client = await get_monarch_client()
+
+            split_data: list[Dict[str, Any]] = []
+            for s in splits:
+                entry: Dict[str, Any] = {
+                    "amount": s.amount,
+                    "categoryId": s.category_id,
+                }
+                if s.merchant_name is not None:
+                    entry["merchantName"] = s.merchant_name
+                if s.notes is not None:
+                    entry["notes"] = s.notes
+                split_data.append(entry)
+
+            return await client.update_transaction_splits(
+                transaction_id=transaction_id, split_data=split_data
+            )
+
+        result = run_async(_update())
+        return json.dumps(result, indent=2, default=str)
+    except Exception as e:
+        logger.error(f"Failed to update transaction splits: {e}")
+        return f"Error updating transaction splits: {str(e)}"
+
+
 @mcp.tool()
 def get_transaction_categories() -> str:
     """Get all available transaction categories from Monarch Money."""
