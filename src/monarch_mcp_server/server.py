@@ -352,6 +352,38 @@ def get_cashflow(
 
 
 @mcp.tool()
+def get_recurring_transactions(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+) -> str:
+    """
+    Get upcoming recurring transactions (bills, subscriptions, paychecks)
+    from Monarch Money, including the merchant, frequency, amount, expected
+    date, and the account the charge will post to.
+
+    If both dates are omitted, defaults to the current month. You must
+    specify both dates or neither.
+
+    Args:
+        start_date: Start date in YYYY-MM-DD format
+        end_date: End date in YYYY-MM-DD format
+    """
+    try:
+
+        async def _get() -> Any:
+            client = await get_monarch_client()
+            return await client.get_recurring_transactions(
+                start_date=start_date, end_date=end_date
+            )
+
+        result = run_async(_get())
+        return json.dumps(result, indent=2, default=str)
+    except Exception as e:
+        logger.error(f"Failed to get recurring transactions: {e}")
+        return f"Error getting recurring transactions: {str(e)}"
+
+
+@mcp.tool()
 def get_account_holdings(account_id: str) -> str:
     """
     Get investment holdings for a specific account.

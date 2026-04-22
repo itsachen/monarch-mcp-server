@@ -24,6 +24,7 @@ from monarch_mcp_server.server import (
     get_transaction_splits,
     update_transaction_splits,
     TransactionSplit,
+    get_recurring_transactions,
 )
 
 
@@ -229,6 +230,32 @@ class TestGetCashflow:
         mock_monarch_client.get_cashflow.side_effect = Exception("Cashflow error")
         result = get_cashflow()
         assert "Error getting cashflow" in result
+
+
+class TestGetRecurringTransactions:
+    def test_returns_recurring_items(self):
+        result = json.loads(get_recurring_transactions())
+        items = result["recurringTransactionItems"]
+        assert len(items) == 1
+        assert items[0]["stream"]["merchant"]["name"] == "Netflix"
+        assert items[0]["amount"] == -15.99
+
+    def test_defaults_both_dates_none(self, mock_monarch_client):
+        get_recurring_transactions()
+        mock_monarch_client.get_recurring_transactions.assert_called_once_with(
+            start_date=None, end_date=None
+        )
+
+    def test_passes_date_range(self, mock_monarch_client):
+        get_recurring_transactions(start_date="2026-04-01", end_date="2026-04-30")
+        mock_monarch_client.get_recurring_transactions.assert_called_once_with(
+            start_date="2026-04-01", end_date="2026-04-30"
+        )
+
+    def test_handles_api_error(self, mock_monarch_client):
+        mock_monarch_client.get_recurring_transactions.side_effect = Exception("boom")
+        result = get_recurring_transactions()
+        assert "Error getting recurring transactions" in result
 
 
 class TestGetAccountHoldings:
