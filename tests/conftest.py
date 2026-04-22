@@ -193,6 +193,25 @@ def mock_monarch_client():
         }
     }
 
+    client.get_recurring_transactions.return_value = {
+        "recurringTransactionItems": [
+            {
+                "stream": {
+                    "id": "stream-1",
+                    "frequency": "monthly",
+                    "amount": -15.99,
+                    "merchant": {"id": "m-1", "name": "Netflix"},
+                },
+                "date": "2026-04-15",
+                "isPast": False,
+                "transactionId": None,
+                "amount": -15.99,
+                "category": {"id": "cat-5", "name": "Subscriptions"},
+                "account": {"id": "acc-1", "displayName": "Checking Account"},
+            }
+        ]
+    }
+
     client.update_transaction_splits.return_value = {
         "updateTransactionSplit": {
             "errors": None,
